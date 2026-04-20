@@ -1,0 +1,1194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Login with DAZN — OAuth Flow Prototype</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      /* FIFA */
+      --fifa-blue: #1B75D1;
+      --fifa-navy: #0a1728;
+      --fifa-subtext: #777;
+      --fifa-border: #e0e0e0;
+      /* DAZN */
+      --dazn-bg: #0f0f0f;
+      --dazn-yellow: #F0FF00;
+      --dazn-border: rgba(255,255,255,0.15);
+      --dazn-muted: #888;
+      --dazn-surface: #191919;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: var(--dazn-bg);
+      color: #fff;
+      min-height: 100vh;
+    }
+
+    /* ── Proto Nav ── */
+    .proto-nav {
+      background: #0a0a0a;
+      border-bottom: 2px solid var(--dazn-yellow);
+      padding: 10px 20px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .proto-nav strong { color: #fff; margin-right: 6px; font-size: 12px; }
+    .nav-label { font-size: 10px; color: #444; letter-spacing: 0.5px; text-transform: uppercase; padding: 0 2px; }
+    .nav-sep { width: 1px; height: 18px; background: #2a2a2a; margin: 0 4px; flex-shrink: 0; }
+    .btn-nav {
+      background: #1a1a1a;
+      border: 1px solid #2e2e2e;
+      color: #666;
+      padding: 5px 11px;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 11px;
+      white-space: nowrap;
+    }
+    .btn-nav.active { background: var(--dazn-yellow); border-color: var(--dazn-yellow); color: #000; font-weight: 700; }
+    .btn-nav:hover:not(.active) { background: #222; color: #bbb; }
+    .device-toggle { margin-left: auto; display: flex; gap: 6px; }
+
+    /* ── Stage ── */
+    .stage {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: calc(100vh - 47px);
+      padding: 40px 20px;
+    }
+
+    /* ════════════════════════════════════
+       FIFA SCREEN
+    ════════════════════════════════════ */
+    .fifa-screen {
+      display: none;
+      width: 100%;
+      max-width: 980px;
+      min-height: 580px;
+      border-radius: 10px;
+      overflow: hidden;
+      box-shadow: 0 28px 80px rgba(0,0,0,0.65);
+    }
+    .fifa-screen.visible { display: flex; }
+
+    .fifa-left {
+      flex: 0 0 58%;
+      padding: 40px 48px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      background:
+        radial-gradient(ellipse at 20% 70%, rgba(25,70,180,0.35) 0%, transparent 55%),
+        radial-gradient(ellipse at 80% 20%, rgba(10,40,130,0.2) 0%, transparent 50%),
+        linear-gradient(168deg, #0c1f55 0%, #081630 52%, #050e20 100%);
+      position: relative;
+      overflow: hidden;
+    }
+    /* Subtle pitch-line texture */
+    .fifa-left::after {
+      content: '';
+      position: absolute;
+      bottom: -60px; right: -60px;
+      width: 320px; height: 320px;
+      border-radius: 50%;
+      border: 40px solid rgba(255,255,255,0.03);
+    }
+    .fifa-id-mark {
+      font-size: 18px;
+      font-weight: 900;
+      color: #fff;
+      letter-spacing: 1px;
+      position: relative;
+    }
+    .fifa-id-mark em { font-style: normal; font-weight: 300; margin-left: 6px; opacity: 0.65; font-size: 16px; }
+    .fifa-hero { position: relative; }
+    .fifa-headline { font-size: 40px; font-weight: 800; color: #fff; line-height: 1.1; margin-bottom: 16px; }
+    .fifa-tagline { font-size: 15px; color: rgba(255,255,255,0.6); line-height: 1.7; }
+
+    .fifa-right {
+      flex: 1;
+      background: #fff;
+      padding: 52px 50px;
+      display: flex;
+      flex-direction: column;
+      overflow-y: auto;
+    }
+    .fifa-form-title { font-size: 34px; font-weight: 700; color: var(--fifa-navy); margin-bottom: 36px; }
+
+    .fifa-field { margin-bottom: 24px; }
+    .fifa-label { display: block; font-size: 13px; color: var(--fifa-subtext); margin-bottom: 8px; }
+    .fifa-input-wrap { position: relative; }
+    .fifa-input {
+      width: 100%;
+      border: none;
+      border-bottom: 1.5px solid var(--fifa-border);
+      padding: 10px 32px 10px 0;
+      font-size: 16px;
+      color: var(--fifa-navy);
+      outline: none;
+      background: transparent;
+      transition: border-color 0.2s;
+    }
+    .fifa-input:focus { border-bottom-color: var(--fifa-blue); }
+    .eye-icon { position: absolute; right: 0; top: 50%; transform: translateY(-50%); color: #bbb; font-size: 18px; cursor: pointer; user-select: none; }
+
+    .fifa-cta {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background: var(--fifa-blue);
+      color: #fff;
+      border: none;
+      border-radius: 50px;
+      padding: 12px 36px;
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      cursor: pointer;
+      margin-bottom: 14px;
+      transition: opacity 0.15s;
+    }
+    .fifa-cta:hover { opacity: 0.88; }
+    .fifa-link { font-size: 14px; color: var(--fifa-blue); cursor: pointer; display: inline-block; margin-bottom: 28px; }
+
+    .or-row { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
+    .or-line { flex: 1; height: 1px; background: #eee; }
+    .or-text { font-size: 12px; color: #bbb; }
+
+    .fifa-social {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      width: 270px;
+      padding: 11px 18px;
+      border-radius: 8px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      margin-bottom: 10px;
+      border: 1.5px solid #ddd;
+      background: #fff;
+      color: var(--fifa-navy);
+      transition: border-color 0.15s;
+      text-align: left;
+    }
+    .fifa-social:hover { border-color: #aaa; }
+    .fifa-social.apple { background: #000; color: #fff; border-color: #000; }
+    .fifa-social.dazn { background: #0a0a0a; color: #fff; border-color: #0a0a0a; }
+    .dazn-btn-new {
+      display: inline-block;
+      background: var(--dazn-yellow);
+      color: #000;
+      font-size: 9px;
+      font-weight: 800;
+      letter-spacing: 0.5px;
+      padding: 2px 6px;
+      border-radius: 3px;
+      margin-left: auto;
+      text-transform: uppercase;
+    }
+
+    .fifa-signup-row { margin-top: 20px; font-size: 13px; color: #aaa; }
+    .fifa-btn-outline {
+      display: inline-flex;
+      align-items: center;
+      background: transparent;
+      border: 1.5px solid #ccc;
+      color: var(--fifa-navy);
+      border-radius: 50px;
+      padding: 8px 24px;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      cursor: pointer;
+      margin-top: 8px;
+    }
+
+    /* ════════════════════════════════════
+       DAZN SCREENS
+    ════════════════════════════════════ */
+    .dazn-card {
+      width: 100%;
+      max-width: 420px;
+      padding: 40px 36px;
+      display: none;
+      position: relative;
+      background: var(--dazn-bg);
+    }
+    .dazn-card::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 3px;
+      background: var(--dazn-yellow);
+    }
+    .dazn-card.visible { display: block; }
+
+    /* Mobile */
+    body.mobile .stage { background: #000; padding: 0; align-items: flex-start; }
+    body.mobile .dazn-card { max-width: 390px; min-height: 100vh; padding: 64px 28px 40px; }
+    body.mobile .fifa-screen { max-width: 390px; min-height: 100vh; border-radius: 0; flex-direction: column; box-shadow: none; }
+    body.mobile .fifa-left { flex: 0 0 auto; padding: 28px 24px; min-height: 220px; }
+    body.mobile .fifa-headline { font-size: 26px; }
+    body.mobile .fifa-tagline { display: none; }
+    body.mobile .fifa-right { padding: 28px 24px; }
+    body.mobile .fifa-form-title { font-size: 26px; margin-bottom: 24px; }
+    body.mobile .fifa-social { width: 100%; }
+    body.mobile .fifa-cta { width: 100%; justify-content: center; }
+
+    /* DAZN logo SVG */
+    .dazn-logo { display: flex; justify-content: center; margin-bottom: 28px; }
+    .dazn-logo svg { width: 64px; height: 64px; }
+
+    /* Requester badge */
+    .requester {
+      display: flex; align-items: center; gap: 12px;
+      border: 1px solid var(--dazn-border);
+      border-radius: 8px;
+      padding: 14px 16px;
+      margin-bottom: 24px;
+      background: var(--dazn-surface);
+    }
+    .requester-logo {
+      width: 44px; height: 44px;
+      border-radius: 8px;
+      background: #003DA5;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 11px; font-weight: 900; color: #fff;
+      flex-shrink: 0; letter-spacing: 0.5px;
+    }
+    .requester-text { font-size: 13px; color: #666; line-height: 1.4; }
+    .requester-text strong { color: #fff; display: block; font-size: 14px; margin-bottom: 2px; }
+
+    /* Typography */
+    .dazn-h1 { font-size: 24px; font-weight: 700; margin-bottom: 8px; line-height: 1.2; }
+    .dazn-subtitle { font-size: 14px; color: var(--dazn-muted); margin-bottom: 24px; line-height: 1.55; }
+
+    /* Form */
+    .dazn-field { margin-bottom: 10px; }
+    .dazn-input {
+      width: 100%;
+      background: var(--dazn-surface);
+      border: 1px solid rgba(255,255,255,0.13);
+      border-radius: 6px;
+      padding: 14px 16px;
+      font-size: 15px;
+      color: #fff;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+    .dazn-input::placeholder { color: #444; }
+    .dazn-input:focus { border-color: rgba(255,255,255,0.35); }
+    .dazn-forgot { font-size: 12px; color: #444; text-align: right; margin-top: 8px; cursor: pointer; }
+    .dazn-forgot:hover { color: #888; }
+
+    /* Buttons */
+    .dazn-btn {
+      display: block; width: 100%;
+      padding: 15px;
+      border-radius: 50px;
+      font-size: 15px; font-weight: 700;
+      border: none; cursor: pointer;
+      text-align: center;
+      transition: opacity 0.15s, transform 0.1s;
+    }
+    .dazn-btn:active { transform: scale(0.98); }
+    .dazn-btn-primary { background: #fff; color: #000; margin-bottom: 12px; }
+    .dazn-btn-primary:hover { opacity: 0.9; }
+    .dazn-btn-ghost { background: transparent; color: #666; border: 1px solid rgba(255,255,255,0.14); }
+    .dazn-btn-ghost:hover { color: #ccc; border-color: rgba(255,255,255,0.3); }
+
+    /* OR divider */
+    .dazn-or { display: flex; align-items: center; gap: 12px; margin: 16px 0; }
+    .dazn-or-line { flex: 1; height: 1px; background: rgba(255,255,255,0.08); }
+    .dazn-or-text { font-size: 12px; color: #3a3a3a; }
+
+    /* Social buttons on DAZN screens */
+    .dazn-social {
+      display: flex; align-items: center; justify-content: center; gap: 10px;
+      width: 100%; padding: 13px;
+      border: 1px solid rgba(255,255,255,0.13);
+      border-radius: 50px;
+      background: transparent; color: #fff;
+      font-size: 14px; font-weight: 600;
+      cursor: pointer; margin-bottom: 10px;
+      transition: border-color 0.15s;
+    }
+    .dazn-social:hover { border-color: rgba(255,255,255,0.3); }
+
+    /* User pill */
+    .user-pill {
+      display: flex; align-items: center; gap: 10px;
+      border: 1px solid var(--dazn-border);
+      border-radius: 50px;
+      padding: 6px 14px 6px 6px;
+      margin-bottom: 24px;
+      width: fit-content;
+      background: var(--dazn-surface);
+    }
+    .user-avatar {
+      width: 32px; height: 32px; border-radius: 50%;
+      background: var(--dazn-yellow);
+      color: #000; font-weight: 700; font-size: 13px;
+      display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0;
+    }
+    .user-email-text { font-size: 13px; color: #ccc; }
+    .switch-link { font-size: 12px; color: #444; margin-left: 4px; cursor: pointer; text-decoration: underline; }
+    .switch-link:hover { color: #888; }
+
+    /* Scopes */
+    .scopes-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.8px; color: #3a3a3a; margin-bottom: 12px; }
+    .scope-item {
+      display: flex; align-items: flex-start; gap: 12px;
+      padding: 12px 0;
+      border-bottom: 1px solid rgba(255,255,255,0.06);
+    }
+    .scope-item:last-child { border-bottom: none; }
+    .scope-icon { width: 34px; height: 34px; background: #1e1e1e; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 16px; flex-shrink: 0; }
+    .scope-text { font-size: 13px; color: #888; line-height: 1.4; }
+    .scope-text strong { color: #fff; display: block; margin-bottom: 2px; }
+
+    .divider { height: 1px; background: rgba(255,255,255,0.07); margin: 20px 0; }
+
+    .legal { font-size: 11px; color: #333; line-height: 1.65; margin-bottom: 20px; }
+    .legal a { color: #555; }
+
+    /* State screens */
+    .state-icon {
+      width: 68px; height: 68px; border-radius: 50%;
+      margin: 0 auto 24px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 28px; font-weight: 700;
+    }
+    .state-icon.success { background: rgba(240,255,0,0.07); color: var(--dazn-yellow); border: 2px solid rgba(240,255,0,0.3); }
+    .state-icon.error { background: rgba(255,80,80,0.07); color: #ff5555; border: 2px solid rgba(255,80,80,0.25); }
+    .text-center { text-align: center; }
+    .state-desc { font-size: 14px; color: var(--dazn-muted); line-height: 1.6; margin: 10px 0 28px; }
+
+    .reauth-notice {
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 8px;
+      padding: 14px 16px;
+      font-size: 13px; color: #666;
+      margin-bottom: 20px;
+      line-height: 1.5;
+      background: var(--dazn-surface);
+    }
+    .reauth-notice strong { color: #ccc; }
+
+    .annotation {
+      display: inline-block;
+      background: rgba(240,255,0,0.08);
+      border: 1px solid rgba(240,255,0,0.22);
+      color: var(--dazn-yellow);
+      font-size: 10px; border-radius: 4px;
+      padding: 2px 6px; margin-left: 6px;
+      vertical-align: middle;
+    }
+
+    /* ════════════════════════════════════
+       MY ACCOUNT SCREENS (light theme)
+    ════════════════════════════════════ */
+    .account-screen {
+      display: none;
+      width: 100%;
+      max-width: 1000px;
+      min-height: 580px;
+      background: #f4f4f4;
+      border-radius: 10px;
+      overflow: hidden;
+      box-shadow: 0 28px 80px rgba(0,0,0,0.5);
+    }
+    .account-screen.visible { display: flex; flex-direction: column; }
+
+    .account-header {
+      background: #fff;
+      border-bottom: 1px solid #e8e8e8;
+      padding: 16px 28px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .account-header-left { display: flex; align-items: center; gap: 12px; }
+    .account-logo-mark {
+      display: flex; align-items: center; gap: 8px;
+      font-size: 14px; font-weight: 700; color: #111;
+    }
+    .account-logo-mark svg { width: 36px; height: 36px; }
+    .account-header-title { font-size: 15px; font-weight: 600; color: #111; }
+    .account-avatar {
+      width: 36px; height: 36px; border-radius: 50%;
+      background: #fff;
+      border: 2px solid var(--dazn-yellow);
+      color: #111; font-weight: 700; font-size: 14px;
+      display: flex; align-items: center; justify-content: center;
+    }
+
+    .account-body { display: flex; flex: 1; }
+
+    .account-sidebar {
+      width: 220px;
+      flex-shrink: 0;
+      background: #fff;
+      border-right: 1px solid #e8e8e8;
+      padding: 20px 0;
+    }
+    .sidebar-back {
+      display: flex; align-items: center; gap: 8px;
+      padding: 10px 20px;
+      font-size: 13px; color: #555; cursor: pointer;
+      margin-bottom: 8px;
+    }
+    .sidebar-back:hover { color: #111; }
+    .sidebar-item {
+      display: flex; align-items: center; gap: 10px;
+      padding: 11px 20px;
+      font-size: 14px; color: #333;
+      cursor: pointer;
+      border-radius: 0;
+      transition: background 0.1s;
+    }
+    .sidebar-item:hover { background: #f5f5f5; }
+    .sidebar-item.active { background: #f0f0f0; font-weight: 600; color: #111; }
+    .sidebar-item svg { color: #555; flex-shrink: 0; }
+    .sidebar-help { color: #1B75D1 !important; }
+    .sidebar-help svg { color: #1B75D1; }
+
+    .account-main {
+      flex: 1;
+      padding: 32px 40px;
+      overflow-y: auto;
+    }
+    .account-section-title {
+      font-size: 22px; font-weight: 700; color: #111;
+      margin-bottom: 16px;
+    }
+    .account-card {
+      background: #fff;
+      border: 1px solid #e8e8e8;
+      border-radius: 10px;
+      overflow: hidden;
+      margin-bottom: 28px;
+    }
+    .account-row {
+      display: flex; align-items: center;
+      padding: 16px 20px;
+      border-bottom: 1px solid #f0f0f0;
+      cursor: pointer;
+      transition: background 0.1s;
+    }
+    .account-row:last-child { border-bottom: none; }
+    .account-row:hover { background: #fafafa; }
+    .account-row-content { flex: 1; }
+    .account-row-label { font-size: 13px; color: #888; margin-bottom: 3px; }
+    .account-row-value { font-size: 15px; color: #111; font-weight: 500; }
+    .account-row-desc { font-size: 13px; color: #888; margin-top: 2px; }
+    .account-row-action {
+      font-size: 13px; font-weight: 600; color: #111;
+      border: 1.5px solid #ccc;
+      border-radius: 6px;
+      padding: 6px 14px;
+      background: #fff;
+      cursor: pointer;
+      white-space: nowrap;
+      margin-left: 12px;
+    }
+    .account-row-chevron { color: #bbb; margin-left: 12px; flex-shrink: 0; }
+    .account-row-icon { margin-right: 12px; flex-shrink: 0; }
+
+    /* Profile name row */
+    .account-profile-row {
+      display: flex; align-items: center; gap: 14px;
+      padding: 16px 20px;
+      border-bottom: 1px solid #f0f0f0;
+    }
+    .account-profile-avatar {
+      width: 40px; height: 40px; border-radius: 50%;
+      background: #fff; border: 2px solid var(--dazn-yellow);
+      color: #111; font-weight: 700; font-size: 16px;
+      display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0;
+    }
+    .account-profile-name { font-size: 15px; font-weight: 600; color: #111; }
+    .account-profile-sub { font-size: 12px; color: #999; }
+
+    /* Connected apps screen */
+    .connected-app-row {
+      display: flex; align-items: center; gap: 16px;
+      padding: 20px;
+      border-bottom: 1px solid #f0f0f0;
+    }
+    .connected-app-row:last-child { border-bottom: none; }
+    .connected-app-logo {
+      width: 48px; height: 48px; border-radius: 10px;
+      background: #003DA5;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 11px; font-weight: 900; color: #fff;
+      flex-shrink: 0; letter-spacing: 0.5px;
+    }
+    .connected-app-info { flex: 1; }
+    .connected-app-name { font-size: 15px; font-weight: 600; color: #111; margin-bottom: 3px; }
+    .connected-app-meta { font-size: 13px; color: #888; }
+    .connected-app-status {
+      display: flex; align-items: center; gap: 5px;
+      font-size: 12px; font-weight: 600; color: #2a9d2a;
+      margin-bottom: 6px;
+    }
+    .connected-app-status::before {
+      content: '';
+      width: 7px; height: 7px; border-radius: 50%;
+      background: #2a9d2a; flex-shrink: 0;
+    }
+    .btn-disconnect {
+      font-size: 13px; font-weight: 600;
+      color: #cc2222;
+      border: 1.5px solid #e0b0b0;
+      border-radius: 6px;
+      padding: 8px 16px;
+      background: #fff;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.15s;
+    }
+    .btn-disconnect:hover { background: #fff5f5; }
+
+    .connected-empty {
+      padding: 40px 20px;
+      text-align: center;
+      color: #aaa;
+      font-size: 14px;
+    }
+
+    body.mobile .account-screen { max-width: 390px; min-height: 100vh; border-radius: 0; }
+    body.mobile .account-sidebar { display: none; }
+    body.mobile .account-main { padding: 20px; }
+
+    /* ── Confirmation modal ── */
+    .modal-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.45);
+      z-index: 100;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .modal-overlay.visible { display: flex; }
+    .modal-box {
+      background: #fff;
+      border-radius: 12px;
+      padding: 32px 28px;
+      max-width: 380px;
+      width: 100%;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.25);
+    }
+    .modal-title { font-size: 18px; font-weight: 700; color: #111; margin-bottom: 10px; }
+    .modal-body { font-size: 14px; color: #666; line-height: 1.6; margin-bottom: 24px; }
+    .modal-actions { display: flex; flex-direction: column; gap: 10px; }
+    .btn-modal-destructive {
+      display: block; width: 100%;
+      padding: 13px;
+      border-radius: 50px;
+      font-size: 15px; font-weight: 700;
+      border: none; cursor: pointer;
+      background: #cc2222; color: #fff;
+      transition: opacity 0.15s;
+    }
+    .btn-modal-destructive:hover { opacity: 0.88; }
+    .btn-modal-cancel {
+      display: block; width: 100%;
+      padding: 13px;
+      border-radius: 50px;
+      font-size: 15px; font-weight: 700;
+      border: 1.5px solid #ddd;
+      background: #fff; color: #555;
+      cursor: pointer;
+      transition: border-color 0.15s;
+    }
+    .btn-modal-cancel:hover { border-color: #aaa; color: #111; }
+  </style>
+</head>
+<body>
+
+<!-- ── Nav ── -->
+<nav class="proto-nav">
+  <strong>Login with DAZN</strong>
+  <span class="nav-label">Context</span>
+  <button class="btn-nav active" onclick="show('screen-fifa')">FIFA Login</button>
+  <div class="nav-sep"></div>
+  <span class="nav-label">DAZN OAuth</span>
+  <button class="btn-nav" onclick="show('screen-signin')">1 · Sign in</button>
+  <button class="btn-nav" onclick="show('screen-consent')">2 · Consent</button>
+  <button class="btn-nav" onclick="show('screen-reauth')">3 · Re-authorise</button>
+  <button class="btn-nav" onclick="show('screen-success')">4 · Authorised</button>
+  <button class="btn-nav" onclick="show('screen-declined')">5 · Declined</button>
+  <button class="btn-nav" onclick="show('screen-error')">6 · Error</button>
+  <div class="nav-sep"></div>
+  <span class="nav-label">My Account</span>
+  <button class="btn-nav" onclick="show('screen-myaccount')">7 · Settings</button>
+  <button class="btn-nav" onclick="show('screen-connected')">8 · Connected apps</button>
+  <div class="device-toggle">
+    <button class="btn-nav" onclick="setDevice('desktop')">Desktop</button>
+    <button class="btn-nav" onclick="setDevice('mobile')">Mobile</button>
+  </div>
+</nav>
+
+<div class="stage">
+
+  <!-- ════════════════════════════════════
+       CONTEXT: FIFA Login page
+       Shows where "Continue with DAZN"
+       button would be added by FIFA.
+  ════════════════════════════════════ -->
+  <div class="fifa-screen visible" id="screen-fifa">
+
+    <div class="fifa-left">
+      <div class="fifa-id-mark">FIFA <em>ID</em></div>
+      <div class="fifa-hero">
+        <h1 class="fifa-headline">Football at your<br>fingertips.</h1>
+        <p class="fifa-tagline">Sign up to access tickets, play games and<br>stay up to date on FIFA World Cup 26™<br>qualification!</p>
+      </div>
+    </div>
+
+    <div class="fifa-right">
+      <h2 class="fifa-form-title">Sign In</h2>
+
+      <div class="fifa-field">
+        <label class="fifa-label">Email</label>
+        <div class="fifa-input-wrap">
+          <input type="email" class="fifa-input" />
+        </div>
+      </div>
+      <div class="fifa-field">
+        <label class="fifa-label">Password</label>
+        <div class="fifa-input-wrap">
+          <input type="password" class="fifa-input" />
+          <span class="eye-icon">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#bbb" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+          </span>
+        </div>
+      </div>
+
+      <button class="fifa-cta" onclick="show('screen-signin')">Sign In</button>
+      <a class="fifa-link">Forgotten your password?</a>
+
+      <div class="or-row">
+        <div class="or-line"></div>
+        <span class="or-text">or</span>
+        <div class="or-line"></div>
+      </div>
+
+      <!-- DAZN — the new button being added -->
+      <button class="fifa-social dazn" onclick="show('screen-signin')">
+        <svg width="22" height="22" viewBox="0 0 60 60" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <rect x="1.5" y="1.5" width="57" height="57" rx="4" stroke="white" stroke-width="2.5" fill="none"/>
+          <text x="30" y="22" dominant-baseline="middle" text-anchor="middle" font-size="20" font-weight="900" fill="white" font-family="Arial Black, Arial, sans-serif">DA</text>
+          <text x="30" y="44" dominant-baseline="middle" text-anchor="middle" font-size="20" font-weight="900" fill="white" font-family="Arial Black, Arial, sans-serif">ZN</text>
+        </svg>
+        Continue with DAZN
+      </button>
+
+      <!-- Google -->
+      <button class="fifa-social">
+        <svg width="18" height="18" viewBox="0 0 24 24"><path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4"/><path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853"/><path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l3.66-2.84z" fill="#FBBC05"/><path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335"/></svg>
+        Sign in with Google
+      </button>
+
+      <!-- Apple -->
+      <button class="fifa-social apple">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="white"><path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.8-.91.65.03 2.47.26 3.64 1.98-.09.06-.22.15-2.16 1.32a3.93 3.93 0 0 0-1.97 3.48c.03 3.12 2.74 4.16 2.77 4.17zM13 3.5c.73-.83 1.94-1.46 2.94-1.5.13 1.17-.34 2.35-1.04 3.19-.69.85-1.83 1.51-2.95 1.42-.15-1.15.41-2.35 1.05-3.11z"/></svg>
+        Sign in with Apple
+      </button>
+
+      <div class="fifa-signup-row">
+        Don't have an account?<br>
+        <button class="fifa-btn-outline">Sign Up</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ════════════════════════════════════
+       SCREEN 1 — DAZN Sign-in gate
+       User not logged in to DAZN.
+  ════════════════════════════════════ -->
+  <div class="dazn-card" id="screen-signin">
+    <div class="dazn-logo">
+      <svg viewBox="0 0 60 60" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <rect x="1.5" y="1.5" width="57" height="57" rx="4" stroke="white" stroke-width="2.5" fill="none"/>
+        <text x="30" y="22" dominant-baseline="middle" text-anchor="middle" font-size="20" font-weight="900" fill="white" font-family="Arial Black, Arial, sans-serif">DA</text>
+        <text x="30" y="44" dominant-baseline="middle" text-anchor="middle" font-size="20" font-weight="900" fill="white" font-family="Arial Black, Arial, sans-serif">ZN</text>
+      </svg>
+    </div>
+
+    <div class="requester">
+      <div class="requester-logo">FIFA</div>
+      <div class="requester-text">
+        <strong>FIFA.com</strong>
+        is asking you to sign in with your DAZN account
+      </div>
+    </div>
+
+    <h1 class="dazn-h1">Log in or sign up</h1>
+    <p class="dazn-subtitle">Once signed in, you'll be asked to allow FIFA.com to access your account.</p>
+
+    <div class="dazn-field">
+      <input type="email" class="dazn-input" placeholder="Email" />
+    </div>
+    <div class="dazn-field">
+      <input type="password" class="dazn-input" placeholder="Password" />
+      <div class="dazn-forgot">Forgot password?</div>
+    </div>
+
+    <button class="dazn-btn dazn-btn-primary" style="margin-top:16px;" onclick="show('screen-consent')">Continue</button>
+
+    <div class="dazn-or">
+      <div class="dazn-or-line"></div>
+      <span class="dazn-or-text">or</span>
+      <div class="dazn-or-line"></div>
+    </div>
+
+    <button class="dazn-social">
+      <svg width="18" height="18" viewBox="0 0 24 24"><path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4"/><path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853"/><path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l3.66-2.84z" fill="#FBBC05"/><path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335"/></svg>
+      Continue with Google
+    </button>
+    <button class="dazn-social">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="#1877F2"><path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/></svg>
+      Continue with Facebook
+    </button>
+    <button class="dazn-social">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="white"><path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.8-.91.65.03 2.47.26 3.64 1.98-.09.06-.22.15-2.16 1.32a3.93 3.93 0 0 0-1.97 3.48c.03 3.12 2.74 4.16 2.77 4.17zM13 3.5c.73-.83 1.94-1.46 2.94-1.5.13 1.17-.34 2.35-1.04 3.19-.69.85-1.83 1.51-2.95 1.42-.15-1.15.41-2.35 1.05-3.11z"/></svg>
+      Continue with Apple
+    </button>
+
+    <button class="dazn-btn dazn-btn-ghost" style="margin-top:12px;" onclick="show('screen-declined')">Cancel</button>
+  </div>
+
+  <!-- ════════════════════════════════════
+       SCREEN 2 — Consent
+       First-time authorisation.
+  ════════════════════════════════════ -->
+  <div class="dazn-card" id="screen-consent">
+    <div class="dazn-logo">
+      <svg viewBox="0 0 60 60" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <rect x="1.5" y="1.5" width="57" height="57" rx="4" stroke="white" stroke-width="2.5" fill="none"/>
+        <text x="30" y="22" dominant-baseline="middle" text-anchor="middle" font-size="20" font-weight="900" fill="white" font-family="Arial Black, Arial, sans-serif">DA</text>
+        <text x="30" y="44" dominant-baseline="middle" text-anchor="middle" font-size="20" font-weight="900" fill="white" font-family="Arial Black, Arial, sans-serif">ZN</text>
+      </svg>
+    </div>
+    <div class="requester">
+      <div class="requester-logo">FIFA</div>
+      <div class="requester-text">
+        <strong>FIFA.com</strong>
+        wants to access your DAZN account
+      </div>
+    </div>
+    <div class="user-pill">
+      <div class="user-avatar">A</div>
+      <span class="user-email-text">alex.johnson@email.com</span>
+    </div>
+    <p class="scopes-label">FIFA will be able to</p>
+    <div class="scope-item">
+      <div class="scope-icon">👤</div>
+      <div class="scope-text"><strong>See your name</strong>First name and last name</div>
+    </div>
+    <div class="scope-item">
+      <div class="scope-icon">✉️</div>
+      <div class="scope-text"><strong>See your email address</strong>alex.johnson@email.com</div>
+    </div>
+    <div class="divider"></div>
+    <p class="legal">
+      By authorising, you agree to FIFA's <a href="#">Privacy Policy</a> and <a href="#">Terms of Service</a>. You can remove FIFA's access at any time in your <a href="#">DAZN account settings</a>.
+          </p>
+    <button class="dazn-btn dazn-btn-primary" onclick="show('screen-success')">Continue</button>
+    <button class="dazn-btn dazn-btn-ghost" onclick="show('screen-declined')">Cancel</button>
+  </div>
+
+  <!-- ════════════════════════════════════
+       SCREEN 3 — Re-authorise
+       Returning user, scope change.
+  ════════════════════════════════════ -->
+  <div class="dazn-card" id="screen-reauth">
+    <div class="dazn-logo">
+      <svg viewBox="0 0 60 60" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <rect x="1.5" y="1.5" width="57" height="57" rx="4" stroke="white" stroke-width="2.5" fill="none"/>
+        <text x="30" y="22" dominant-baseline="middle" text-anchor="middle" font-size="20" font-weight="900" fill="white" font-family="Arial Black, Arial, sans-serif">DA</text>
+        <text x="30" y="44" dominant-baseline="middle" text-anchor="middle" font-size="20" font-weight="900" fill="white" font-family="Arial Black, Arial, sans-serif">ZN</text>
+      </svg>
+    </div>
+    <div class="requester">
+      <div class="requester-logo">FIFA</div>
+      <div class="requester-text">
+        <strong>FIFA.com</strong>
+        wants to access your DAZN account
+      </div>
+    </div>
+    <div class="user-pill">
+      <div class="user-avatar">A</div>
+      <span class="user-email-text">alex.johnson@email.com</span>
+    </div>
+    <div class="reauth-notice">
+      <strong>You've already connected FIFA.com.</strong><br />
+      FIFA is requesting access to additional information. Please review and confirm.
+    </div>
+    <p class="scopes-label">FIFA is now also asking for</p>
+    <div class="scope-item">
+      <div class="scope-icon">👤</div>
+      <div class="scope-text">
+        <strong>See your name</strong>First name and last name
+        <span class="annotation">New</span>
+      </div>
+    </div>
+    <div class="divider"></div>
+    <p class="legal">You can remove FIFA's access at any time in your <a href="#">DAZN account settings</a>.</p>
+    <button class="dazn-btn dazn-btn-primary" onclick="show('screen-success')">Continue</button>
+    <button class="dazn-btn dazn-btn-ghost" onclick="show('screen-declined')">Cancel</button>
+  </div>
+
+  <!-- ════════════════════════════════════
+       SCREEN 4 — Authorised / Success
+  ════════════════════════════════════ -->
+  <div class="dazn-card" id="screen-success">
+    <div class="dazn-logo">
+      <svg viewBox="0 0 60 60" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <rect x="1.5" y="1.5" width="57" height="57" rx="4" stroke="white" stroke-width="2.5" fill="none"/>
+        <text x="30" y="22" dominant-baseline="middle" text-anchor="middle" font-size="20" font-weight="900" fill="white" font-family="Arial Black, Arial, sans-serif">DA</text>
+        <text x="30" y="44" dominant-baseline="middle" text-anchor="middle" font-size="20" font-weight="900" fill="white" font-family="Arial Black, Arial, sans-serif">ZN</text>
+      </svg>
+    </div>
+    <div class="state-icon success">✓</div>
+    <div class="text-center">
+      <h1 class="dazn-h1">You're connected</h1>
+      <p class="state-desc">
+        FIFA.com can now access your DAZN account.<br>
+        You'll be redirected back to FIFA shortly.
+              </p>
+    </div>
+    <button class="dazn-btn dazn-btn-ghost" onclick="show('screen-consent')">Back to prototype</button>
+  </div>
+
+  <!-- ════════════════════════════════════
+       SCREEN 5 — Declined
+       User tapped Decline.
+  ════════════════════════════════════ -->
+  <div class="dazn-card" id="screen-declined">
+    <div class="dazn-logo">
+      <svg viewBox="0 0 60 60" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <rect x="1.5" y="1.5" width="57" height="57" rx="4" stroke="white" stroke-width="2.5" fill="none"/>
+        <text x="30" y="22" dominant-baseline="middle" text-anchor="middle" font-size="20" font-weight="900" fill="white" font-family="Arial Black, Arial, sans-serif">DA</text>
+        <text x="30" y="44" dominant-baseline="middle" text-anchor="middle" font-size="20" font-weight="900" fill="white" font-family="Arial Black, Arial, sans-serif">ZN</text>
+      </svg>
+    </div>
+    <div class="state-icon error">✕</div>
+    <div class="text-center">
+      <h1 class="dazn-h1">Access not granted</h1>
+      <p class="state-desc">
+        You chose not to connect FIFA.com to your DAZN account.<br>
+        You'll be redirected back to FIFA.
+              </p>
+    </div>
+    <button class="dazn-btn dazn-btn-primary" onclick="show('screen-consent')">Go back and allow</button>
+    <button class="dazn-btn dazn-btn-ghost" onclick="show('screen-fifa')">Back to FIFA login</button>
+  </div>
+
+  <!-- ════════════════════════════════════
+       SCREEN 6 — Error
+       Invalid request — must not redirect.
+  ════════════════════════════════════ -->
+  <div class="dazn-card" id="screen-error">
+    <div class="dazn-logo">
+      <svg viewBox="0 0 60 60" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <rect x="1.5" y="1.5" width="57" height="57" rx="4" stroke="white" stroke-width="2.5" fill="none"/>
+        <text x="30" y="22" dominant-baseline="middle" text-anchor="middle" font-size="20" font-weight="900" fill="white" font-family="Arial Black, Arial, sans-serif">DA</text>
+        <text x="30" y="44" dominant-baseline="middle" text-anchor="middle" font-size="20" font-weight="900" fill="white" font-family="Arial Black, Arial, sans-serif">ZN</text>
+      </svg>
+    </div>
+    <div class="state-icon error">!</div>
+    <div class="text-center">
+      <h1 class="dazn-h1">Something went wrong</h1>
+      <p class="state-desc">
+        We could not process this request. This may be because the link you followed is out of date or invalid.
+              </p>
+    </div>
+    <p style="font-size:12px; color:#2e2e2e; text-align:center; margin-bottom:24px;">
+      Error code: <code style="color:#444; font-family:monospace;">invalid_request</code>
+    </p>
+    <button class="dazn-btn dazn-btn-ghost" onclick="show('screen-fifa')">Back to FIFA login</button>
+  </div>
+
+  <!-- ════════════════════════════════════
+       SCREEN 7 — My Account: Settings
+       Shows where Connected apps lives
+       in the existing settings page.
+  ════════════════════════════════════ -->
+  <div class="account-screen" id="screen-myaccount">
+    <div class="account-header">
+      <div class="account-header-left">
+        <div class="account-logo-mark">
+          <svg viewBox="0 0 60 60" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <rect x="1.5" y="1.5" width="57" height="57" rx="4" stroke="black" stroke-width="2.5" fill="none"/>
+            <text x="30" y="22" dominant-baseline="middle" text-anchor="middle" font-size="20" font-weight="900" fill="black" font-family="Arial Black, Arial, sans-serif">DA</text>
+            <text x="30" y="44" dominant-baseline="middle" text-anchor="middle" font-size="20" font-weight="900" fill="black" font-family="Arial Black, Arial, sans-serif">ZN</text>
+          </svg>
+        </div>
+        <span class="account-header-title">My Account</span>
+      </div>
+      <div class="account-avatar">A</div>
+    </div>
+
+    <div class="account-body">
+      <div class="account-sidebar">
+        <div class="sidebar-back">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+          Back to DAZN
+        </div>
+        <div class="sidebar-item">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+          Overview
+        </div>
+        <div class="sidebar-item active">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+          Profile and settings
+        </div>
+        <div class="sidebar-item">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+          Manage devices
+        </div>
+        <div class="sidebar-item sidebar-help">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+          Need help?
+        </div>
+      </div>
+
+      <div class="account-main">
+        <div class="account-section-title">Profile</div>
+        <div class="account-card">
+          <div class="account-profile-row">
+            <div class="account-profile-avatar">A</div>
+            <div>
+              <div class="account-profile-name">Apoorv Pandit</div>
+              <div class="account-profile-sub">Name</div>
+            </div>
+          </div>
+          <div class="account-row">
+            <div class="account-row-content">
+              <div class="account-row-label">Email Address</div>
+              <div class="account-row-value">apurvpandit@gmail.com</div>
+            </div>
+            <svg class="account-row-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
+          </div>
+          <div class="account-row">
+            <div class="account-row-content">
+              <div class="account-row-label">Password</div>
+              <div class="account-row-value">••••••••••••</div>
+            </div>
+            <svg class="account-row-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
+          </div>
+          <div class="account-row">
+            <div class="account-row-content">
+              <div class="account-row-label">Age</div>
+              <div class="account-row-desc">Add your age to get a more personalised experience</div>
+            </div>
+            <button class="account-row-action">Add age</button>
+          </div>
+          <div class="account-row">
+            <div class="account-row-content">
+              <div class="account-row-label">Gender</div>
+              <div class="account-row-desc">Choose your gender for more relevant content and communications</div>
+            </div>
+            <button class="account-row-action">Add gender</button>
+          </div>
+          <div class="account-row">
+            <div class="account-row-content">
+              <div class="account-row-label">Phone Number</div>
+              <div class="account-row-value">—</div>
+            </div>
+            <svg class="account-row-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
+          </div>
+        </div>
+
+        <div class="account-section-title">Settings</div>
+        <div class="account-card">
+          <div class="account-row">
+            <div class="account-row-content"><div class="account-row-value">Following</div></div>
+            <svg class="account-row-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
+          </div>
+          <div class="account-row">
+            <div class="account-row-content"><div class="account-row-value">Pin Protection</div></div>
+            <svg class="account-row-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
+          </div>
+          <div class="account-row">
+            <div class="account-row-content"><div class="account-row-value">Marketing preferences</div></div>
+            <svg class="account-row-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
+          </div>
+          <div class="account-row" onclick="show('screen-connected')" style="cursor:pointer;">
+            <div class="account-row-content"><div class="account-row-value" style="font-weight:600;">Connected apps</div></div>
+            <svg class="account-row-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ════════════════════════════════════
+       SCREEN 8 — Connected apps
+       User sees FIFA listed and can
+       remove access.
+  ════════════════════════════════════ -->
+  <div class="account-screen" id="screen-connected">
+    <div class="account-header">
+      <div class="account-header-left">
+        <div class="account-logo-mark">
+          <svg viewBox="0 0 60 60" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <rect x="1.5" y="1.5" width="57" height="57" rx="4" stroke="black" stroke-width="2.5" fill="none"/>
+            <text x="30" y="22" dominant-baseline="middle" text-anchor="middle" font-size="20" font-weight="900" fill="black" font-family="Arial Black, Arial, sans-serif">DA</text>
+            <text x="30" y="44" dominant-baseline="middle" text-anchor="middle" font-size="20" font-weight="900" fill="black" font-family="Arial Black, Arial, sans-serif">ZN</text>
+          </svg>
+        </div>
+        <span class="account-header-title">My Account</span>
+      </div>
+      <div class="account-avatar">A</div>
+    </div>
+
+    <div class="account-body">
+      <div class="account-sidebar">
+        <div class="sidebar-back" onclick="show('screen-myaccount')">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+          Back to DAZN
+        </div>
+        <div class="sidebar-item">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+          Overview
+        </div>
+        <div class="sidebar-item active">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+          Profile and settings
+        </div>
+        <div class="sidebar-item">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+          Manage devices
+        </div>
+        <div class="sidebar-item sidebar-help">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+          Need help?
+        </div>
+      </div>
+
+      <div class="account-main">
+        <div style="display:flex; align-items:center; gap:10px; margin-bottom:20px;">
+          <div style="cursor:pointer; color:#555;" onclick="show('screen-myaccount')">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+          </div>
+          <div class="account-section-title" style="margin-bottom:0;">Connected apps</div>
+        </div>
+        <p style="font-size:14px; color:#888; margin-bottom:20px; line-height:1.6;">These apps have access to your DAZN account. You can remove access at any time.</p>
+
+        <!-- Success banner — hidden until removal confirmed -->
+        <div id="disconnected-banner" style="display:none; align-items:center; gap:10px; background:#f0faf0; border:1px solid #b6e0b6; border-radius:8px; padding:14px 16px; margin-bottom:16px; font-size:14px; color:#2a7a2a;">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#2a7a2a" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+          FIFA.com's access has been removed.
+        </div>
+
+        <div class="account-card">
+          <!-- Connected state -->
+          <div id="connected-app-entry" class="connected-app-row">
+            <div class="connected-app-logo">FIFA</div>
+            <div class="connected-app-info">
+              <div class="connected-app-status">Connected</div>
+              <div class="connected-app-name">FIFA.com</div>
+              <div class="connected-app-meta">Has access to your name and email address</div>
+            </div>
+            <button class="btn-disconnect" onclick="showModal()">Remove access</button>
+          </div>
+          <!-- Empty state — shown after removal -->
+          <div id="connected-empty-state" style="display:none;" class="connected-empty">
+            No apps are connected to your DAZN account.
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+<!-- ── Remove access confirmation modal ── -->
+<div class="modal-overlay" id="modal-remove">
+  <div class="modal-box">
+    <div class="modal-title">Remove FIFA.com's access?</div>
+    <div class="modal-body">
+      <ul style="list-style:none; padding:0; margin:0; display:flex; flex-direction:column; gap:8px;">
+        <li style="display:flex; gap:10px;"><span style="color:#cc2222; font-weight:700; flex-shrink:0;">—</span>FIFA.com will no longer be able to access your DAZN account</li>
+        <li style="display:flex; gap:10px;"><span style="color:#cc2222; font-weight:700; flex-shrink:0;">—</span>You will be signed out of FIFA.com on all devices</li>
+        <li style="display:flex; gap:10px;"><span style="color:#cc2222; font-weight:700; flex-shrink:0;">—</span>You will not be able to log in to FIFA.com using your DAZN account</li>
+      </ul>
+    </div>
+    <div class="modal-actions">
+      <button class="btn-modal-destructive" onclick="confirmRemove()">Yes, remove access</button>
+      <button class="btn-modal-cancel" onclick="hideModal()">Cancel</button>
+    </div>
+  </div>
+</div>
+
+</div>
+
+<script>
+  const screens = [
+    'screen-fifa',
+    'screen-signin',
+    'screen-consent',
+    'screen-reauth',
+    'screen-success',
+    'screen-declined',
+    'screen-error',
+    'screen-myaccount',
+    'screen-connected'
+  ];
+  const navBtns = document.querySelectorAll('.proto-nav .btn-nav:not(.device-toggle .btn-nav)');
+
+  function show(id) {
+    screens.forEach(s => {
+      const el = document.getElementById(s);
+      if (el) el.classList.toggle('visible', s === id);
+    });
+    navBtns.forEach((btn, i) => {
+      btn.classList.toggle('active', screens[i] === id);
+    });
+  }
+
+  function setDevice(mode) {
+    document.body.classList.toggle('mobile', mode === 'mobile');
+    document.querySelectorAll('.device-toggle .btn-nav').forEach(b => {
+      b.classList.toggle('active', b.textContent.toLowerCase() === mode);
+    });
+  }
+
+  function showModal() {
+    document.getElementById('modal-remove').classList.add('visible');
+  }
+
+  function hideModal() {
+    document.getElementById('modal-remove').classList.remove('visible');
+  }
+
+  function confirmRemove() {
+    hideModal();
+    // Swap the connected app row for the empty state
+    document.getElementById('connected-app-entry').style.display = 'none';
+    document.getElementById('connected-empty-state').style.display = 'block';
+    // Show the success banner
+    document.getElementById('disconnected-banner').style.display = 'flex';
+  }
+
+  setDevice('desktop');
+</script>
+
+</body>
+</html>
